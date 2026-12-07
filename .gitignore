@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+# Datos de la competición: no se suben
+data/*.npz
+# Modelos y salidas pesadas
+models/*.pt
+results/oof/
+predictions_group_*.npz
