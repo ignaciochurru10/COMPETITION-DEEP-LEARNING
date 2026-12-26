@@ -1,3 +1,4 @@
 fecha,nombre,capas,dropout,weight_decay,lr,momentum,batch,epocas,folds,semillas,train_acc,val_acc,val_acc_std,val_top3,M1,M1_std,M2,M2_std,segundos,notas
 2026-12-26 12:08,cv01_base,"[512, 256]",0.0,0.0,0.01,0.9,32,100,6,"[0, 1, 2]",1.0,0.8667,0.0391,0.9667,0.8967,0.0308,0.466,0.1627,50,"Red base sin regularizar, evaluada con validacion cruzada"
 2026-12-26 12:10,cv02_dropout05,"[512, 256]",0.5,0.0,0.01,0.9,32,100,6,"[0, 1, 2]",0.9989,0.8167,0.0651,0.9403,0.8537,0.0517,0.9455,0.357,50,Igual que cv01 pero con dropout 0.5 tras cada capa oculta
+2026-12-26 12:16,cv03_wd1e-3,"[512, 256]",0.0,0.001,0.01,0.9,32,100,6,"[0, 1, 2]",1.0,0.8653,0.048,0.9667,0.8957,0.0369,0.4423,0.1406,59,Igual que cv01 (sin dropout) pero con weight decay (L2) 0.001
