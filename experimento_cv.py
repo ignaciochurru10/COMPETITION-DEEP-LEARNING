@@ -1,0 +1,150 @@
+import os, time, csv, json, datetime
+import numpy as np
+import torch
+import torch.nn as nn
+import matplotlib.pyplot as plt
+from sklearn.model_selection import StratifiedKFold
+from modelo import MLP
+
+# =====================================================================
+#  CONFIGURACIÓN DEL EXPERIMENTO  (cambia SOLO esto entre un experimento y otro)
+#  Cada nombre debe ser único: así el registro nunca se pisa.
+# =====================================================================
+CONFIG = {
+    "nombre": "cv02_dropout05",
+    "capas": [512, 256],        # neuronas de cada capa oculta
+    "dropout": 0.5,
+    "weight_decay": 0.0,        # regularización L2
+    "lr": 0.01,
+    "momentum": 0.9,
+    "batch": 32,
+    "epocas": 100,
+    "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
+    "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
+    "notas": "Igual que cv01 pero con dropout 0.5 tras cada capa oculta",
+}
+# =====================================================================
+
+carpeta = os.path.dirname(os.path.abspath(__file__))
+for sub in ["registro/logs", "registro/curvas", "modelos"]:
+    os.makedirs(os.path.join(carpeta, sub), exist_ok=True)
+ruta_csv = os.path.join(carpeta, "registro", "experimentos_cv.csv")
+nombre = CONFIG["nombre"]
+
+# --- No permitir repetir un nombre (protege el registro) ---
+if os.path.exists(ruta_csv):
+    with open(ruta_csv, encoding="utf-8") as f:
+        if nombre in [fila["nombre"] for fila in csv.DictReader(f)]:
+            raise SystemExit(f"Ya existe un experimento llamado '{nombre}'. Cambia el nombre en CONFIG.")
+
+# --- Datos (píxeles 0..255; la normalización la hace el modelo por dentro) ---
+X = np.load(os.path.join(carpeta, "X_train.npz"))["X"].astype(np.float32)
+Y = np.load(os.path.join(carpeta, "Y_train.npz"))["Y"]
+
+
+def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
+    """Entrena un MLP con CONFIG. Devuelve el modelo y la historia (epocas x 4):
+    train_loss, train_acc, val_loss, val_acc.  Si no hay validación, val_* queda a 0."""
+    torch.manual_seed(semilla)
+    np.random.seed(semilla)
+    media = float((X_tr / 255.0).mean())          # estadísticas SOLO de lo que se usa para entrenar
+    desv = float((X_tr / 255.0).std())
+    X_tr, Y_tr = torch.from_numpy(X_tr), torch.from_numpy(Y_tr).long()
+    if X_va is not None:
+        X_va, Y_va = torch.from_numpy(X_va), torch.from_numpy(Y_va).long()
+    modelo = MLP(CONFIG["capas"], CONFIG["dropout"], media, desv)
+    perdida = nn.CrossEntropyLoss()
+    opt = torch.optim.SGD(modelo.parameters(), lr=CONFIG["lr"], momentum=CONFIG["momentum"],
+                          weight_decay=CONFIG["weight_decay"])
+    hist = []
+    for ep in range(CONFIG["epocas"]):
+        modelo.train()
+        orden = torch.randperm(len(X_tr))
+        for i in range(0, len(orden), CONFIG["batch"]):
+            idx = orden[i:i + CONFIG["batch"]]
+            opt.zero_grad()
+            perdida(modelo.logits(X_tr[idx]), Y_tr[idx]).backward()
+            opt.step()
+        modelo.eval()
+        with torch.no_grad():
+            o_tr = modelo.logits(X_tr)
+            fila = [perdida(o_tr, Y_tr).item(), (o_tr.argmax(1) == Y_tr).float().mean().item(), 0.0, 0.0]
+            if X_va is not None:
+                o_va = modelo.logits(X_va)
+                fila[2], fila[3] = perdida(o_va, Y_va).item(), (o_va.argmax(1) == Y_va).float().mean().item()
+        hist.append(fila)
+    return modelo, np.array(hist)
+
+
+def metricas(modelo, X_va, Y_va):
+    """Métricas de la competición con las probabilidades del modelo (las mismas que dará el ONNX)."""
+    with torch.no_grad():
+        P = modelo(torch.from_numpy(X_va)).numpy()
+    acc = float((P.argmax(1) == Y_va).mean())
+    top3 = float((np.argsort(-P, axis=1)[:, :3] == Y_va[:, None]).any(axis=1).mean())
+    M2 = float(-np.log(P[np.arange(len(Y_va)), Y_va]).mean())
+    return acc, top3, 0.7 * acc + 0.3 * top3, M2
+
+
+# --- Validación cruzada estratificada: MISMOS folds para todos los experimentos (random_state=0) ---
+skf = StratifiedKFold(n_splits=CONFIG["folds"], shuffle=True, random_state=0)
+resultados, historias = [], []
+t0 = time.time()
+for semilla in CONFIG["semillas"]:
+    for k, (tr, va) in enumerate(skf.split(X, Y)):
+        modelo, hist = entrenar(X[tr], Y[tr], X[va], Y[va], semilla * 100 + k)
+        acc, top3, M1, M2 = metricas(modelo, X[va], Y[va])
+        resultados.append([hist[-1, 1], acc, top3, M1, M2])
+        historias.append(hist)
+        print(f"semilla {semilla} fold {k} | train acc {hist[-1,1]:.3f} | val acc {acc:.3f} | top-3 {top3:.3f} | M1 {M1:.3f} | M2 {M2:.3f}")
+segundos = time.time() - t0
+
+R = np.array(resultados)
+media, desv = R.mean(0), R.std(0)
+print(f"\n{nombre}  ({len(R)} entrenamientos: {CONFIG['folds']} folds x {len(CONFIG['semillas'])} semillas)")
+print(f"  train acc {media[0]:.3f} | val acc {media[1]:.3f} ± {desv[1]:.3f} | top-3 {media[2]:.3f} ± {desv[2]:.3f}")
+print(f"  M1 = {media[3]:.3f} ± {desv[3]:.3f}   |   M2 = {media[4]:.3f} ± {desv[4]:.3f}   |   {segundos:.0f} s")
+
+# --- 1) Log: media y desviación por época ---
+H = np.array(historias)                       # (entrenamientos, épocas, 4)
+Hm, Hs = H.mean(0), H.std(0)
+with open(os.path.join(carpeta, "registro", "logs", f"{nombre}_cv.csv"), "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["epoca", "train_loss", "train_acc", "val_loss", "val_loss_std", "val_acc", "val_acc_std"])
+    for e in range(len(Hm)):
+        w.writerow([e, Hm[e, 0], Hm[e, 1], Hm[e, 2], Hs[e, 2], Hm[e, 3], Hs[e, 3]])
+
+# --- 2) Curvas (media; la banda es la desviación de la validación) ---
+ep = np.arange(len(Hm))
+fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+ax[0].plot(ep, Hm[:, 0], label="train"); ax[0].plot(ep, Hm[:, 2], label="validación")
+ax[0].fill_between(ep, Hm[:, 2] - Hs[:, 2], Hm[:, 2] + Hs[:, 2], alpha=0.2, color="tab:orange")
+ax[0].set_title("Pérdida (media)"); ax[0].set_xlabel("época"); ax[0].legend()
+ax[1].plot(ep, Hm[:, 1], label="train"); ax[1].plot(ep, Hm[:, 3], label="validación")
+ax[1].fill_between(ep, Hm[:, 3] - Hs[:, 3], Hm[:, 3] + Hs[:, 3], alpha=0.2, color="tab:orange")
+ax[1].set_title("Accuracy (media)"); ax[1].set_xlabel("época"); ax[1].legend()
+fig.suptitle(f"{nombre}  (validación cruzada)"); plt.tight_layout()
+plt.savefig(os.path.join(carpeta, "registro", "curvas", f"{nombre}_cv.png"), dpi=120)
+
+# --- 3) Modelo para exportar: se entrena con las 240 fotos (con la 1ª semilla) y se guarda ---
+modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
+torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
+
+# --- 4) Una fila en el registro general de validación cruzada ---
+campos = ["fecha", "nombre", "capas", "dropout", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
+          "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
+          "segundos", "notas"]
+nuevo = not os.path.exists(ruta_csv)
+with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
+    w = csv.DictWriter(f, fieldnames=campos)
+    if nuevo:
+        w.writeheader()
+    w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
+                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"],
+                "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "momentum": CONFIG["momentum"],
+                "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"],
+                "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),
+                "val_acc": round(media[1], 4), "val_acc_std": round(desv[1], 4), "val_top3": round(media[2], 4),
+                "M1": round(media[3], 4), "M1_std": round(desv[3], 4), "M2": round(media[4], 4),
+                "M2_std": round(desv[4], 4), "segundos": round(segundos), "notas": CONFIG["notas"]})
+print(f"Registrado en registro/experimentos_cv.csv y modelos/{nombre}.pt")
