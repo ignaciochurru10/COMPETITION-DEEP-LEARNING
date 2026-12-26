@@ -11,17 +11,17 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv04_wd1e-2",
+    "nombre": "cv05_wd1e-1",
     "capas": [512, 256],        # neuronas de cada capa oculta
     "dropout": 0.0,
-    "weight_decay": 0.01,        # regularización L2
+    "weight_decay": 0.1,        # regularización L2
     "lr": 0.01,
     "momentum": 0.9,
     "batch": 32,
     "epocas": 100,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv01 (sin dropout) pero con weight decay (L2) 0.01, 10 veces mas fuerte que cv03",
+    "notas": "Igual que cv01 (sin dropout) pero con weight decay (L2) 0.1, 10 veces mas fuerte que cv04",
 }
 # =====================================================================
 

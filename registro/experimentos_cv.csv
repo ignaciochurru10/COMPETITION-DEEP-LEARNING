@@ -3,3 +3,4 @@ fecha,nombre,capas,dropout,weight_decay,lr,momentum,batch,epocas,folds,semillas,
 2026-12-26 12:10,cv02_dropout05,"[512, 256]",0.5,0.0,0.01,0.9,32,100,6,"[0, 1, 2]",0.9989,0.8167,0.0651,0.9403,0.8537,0.0517,0.9455,0.357,50,Igual que cv01 pero con dropout 0.5 tras cada capa oculta
 2026-12-26 12:16,cv03_wd1e-3,"[512, 256]",0.0,0.001,0.01,0.9,32,100,6,"[0, 1, 2]",1.0,0.8653,0.048,0.9667,0.8957,0.0369,0.4423,0.1406,59,Igual que cv01 (sin dropout) pero con weight decay (L2) 0.001
 2026-12-26 12:19,cv04_wd1e-2,"[512, 256]",0.0,0.01,0.01,0.9,32,100,6,"[0, 1, 2]",1.0,0.8764,0.0386,0.9611,0.9018,0.0307,0.4556,0.1019,58,"Igual que cv01 (sin dropout) pero con weight decay (L2) 0.01, 10 veces mas fuerte que cv03"
+2026-12-26 12:22,cv05_wd1e-1,"[512, 256]",0.0,0.1,0.01,0.9,32,100,6,"[0, 1, 2]",0.9983,0.8444,0.0531,0.95,0.8761,0.0441,0.7153,0.1098,58,"Igual que cv01 (sin dropout) pero con weight decay (L2) 0.1, 10 veces mas fuerte que cv04"
