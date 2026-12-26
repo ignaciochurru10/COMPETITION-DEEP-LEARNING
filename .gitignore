@@ -1,0 +1,5 @@
+__pycache__/
+.DS_Store
+# Pesos y entrega (pesan mucho): se guardan en disco, no en git
+modelos/
+entrega/
