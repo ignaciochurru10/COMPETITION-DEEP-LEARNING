@@ -11,8 +11,8 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv06_cap256_128",
-    "capas": [256, 128],        # neuronas de cada capa oculta
+    "nombre": "cv07_cap128_64",
+    "capas": [128, 64],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "weight_decay": 0.01,        # regularización L2
     "lr": 0.01,
@@ -21,7 +21,7 @@ CONFIG = {
     "epocas": 100,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv04 (wd 0.01) pero con la mitad de neuronas: capas 256 y 128",
+    "notas": "Igual que cv06 (wd 0.01) pero con la mitad de neuronas otra vez: capas 128 y 64",
 }
 # =====================================================================
 
