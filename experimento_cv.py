@@ -11,17 +11,18 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv09_lr0.03",
+    "nombre": "cv10_batchnorm",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
+    "batchnorm": True,          # True = batch normalization tras cada capa oculta
     "weight_decay": 0.01,        # regularización L2
-    "lr": 0.03,
+    "lr": 0.01,
     "momentum": 0.9,
     "batch": 32,
     "epocas": 100,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv06 (capas 256-128, wd 0.01) pero con learning rate 0.03, tres veces mayor",
+    "notas": "Igual que cv06 (capas 256-128, wd 0.01, lr 0.01) pero con batch normalization tras cada capa oculta",
 }
 # =====================================================================
 
@@ -52,7 +53,7 @@ def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
     X_tr, Y_tr = torch.from_numpy(X_tr), torch.from_numpy(Y_tr).long()
     if X_va is not None:
         X_va, Y_va = torch.from_numpy(X_va), torch.from_numpy(Y_va).long()
-    modelo = MLP(CONFIG["capas"], CONFIG["dropout"], media, desv)
+    modelo = MLP(CONFIG["capas"], CONFIG["dropout"], media, desv, CONFIG["batchnorm"])
     perdida = nn.CrossEntropyLoss()
     opt = torch.optim.SGD(modelo.parameters(), lr=CONFIG["lr"], momentum=CONFIG["momentum"],
                           weight_decay=CONFIG["weight_decay"])
@@ -62,6 +63,8 @@ def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
         orden = torch.randperm(len(X_tr))
         for i in range(0, len(orden), CONFIG["batch"]):
             idx = orden[i:i + CONFIG["batch"]]
+            if len(idx) < 2:        # batch norm necesita al menos 2 fotos
+                continue
             opt.zero_grad()
             perdida(modelo.logits(X_tr[idx]), Y_tr[idx]).backward()
             opt.step()
@@ -131,16 +134,26 @@ modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
 torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
 
 # --- 4) Una fila en el registro general de validación cruzada ---
-campos = ["fecha", "nombre", "capas", "dropout", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
+campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
           "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
           "segundos", "notas"]
 nuevo = not os.path.exists(ruta_csv)
+if not nuevo:   # si el registro es anterior a la columna "batchnorm", se añade (valor False) sin perder nada
+    with open(ruta_csv, encoding="utf-8") as f:
+        previas = list(csv.DictReader(f))
+    if previas and "batchnorm" not in previas[0]:
+        with open(ruta_csv, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=campos)
+            w.writeheader()
+            for fila in previas:
+                fila["batchnorm"] = False
+                w.writerow(fila)
 with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=campos)
     if nuevo:
         w.writeheader()
     w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
-                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"],
+                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"],
                 "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "momentum": CONFIG["momentum"],
                 "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"],
                 "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),

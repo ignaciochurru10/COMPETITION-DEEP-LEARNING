@@ -19,7 +19,7 @@ ruta_zip = os.path.join(carpeta, "entrega", "modelo.zip")
 # 1) Cargar el modelo guardado con torch.save
 ck = torch.load(os.path.join(carpeta, "modelos", f"{nombre}.pt"), map_location="cpu")
 cfg = ck["config"]
-modelo = MLP(cfg["capas"], cfg["dropout"], 0.0, 1.0)   # media/desv reales vienen en el state_dict
+modelo = MLP(cfg["capas"], cfg["dropout"], 0.0, 1.0, cfg.get("batchnorm", False))   # media/desv reales vienen en el state_dict
 modelo.load_state_dict(ck["state"])
 modelo.eval()
 

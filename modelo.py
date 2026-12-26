@@ -12,14 +12,17 @@ class MLP(nn.Module):
     La normalización y el softmax van DENTRO del modelo, como exige el profesor.
     """
 
-    def __init__(self, capas, dropout, media, desv):
+    def __init__(self, capas, dropout, media, desv, batchnorm=False):
         super().__init__()
         # media y desv se guardan con el modelo (no se entrenan)
         self.register_buffer("media", torch.tensor(float(media)))
         self.register_buffer("desv", torch.tensor(float(desv)))
         bloques, entrada = [], 5600
         for n in capas:
-            bloques += [nn.Linear(entrada, n), nn.ReLU()]
+            bloques.append(nn.Linear(entrada, n))
+            if batchnorm:
+                bloques.append(nn.BatchNorm1d(n))   # normaliza las activaciones de la capa
+            bloques.append(nn.ReLU())
             if dropout > 0:
                 bloques.append(nn.Dropout(dropout))
             entrada = n
