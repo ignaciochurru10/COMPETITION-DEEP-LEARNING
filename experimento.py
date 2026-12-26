@@ -12,16 +12,16 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "exp01_base",
+    "nombre": "exp02_dropout05",
     "capas": [512, 256],        # neuronas de cada capa oculta
-    "dropout": 0.0,
+    "dropout": 0.5,
     "weight_decay": 0.0,        # regularización L2
     "lr": 0.01,
     "momentum": 0.9,
     "batch": 32,
     "epocas": 100,
     "semilla": 0,
-    "notas": "Primera red (la del paso 2) con registro automatico",
+    "notas": "Igual que exp01 pero con dropout 0.5 tras cada capa oculta",
 }
 # =====================================================================
 
