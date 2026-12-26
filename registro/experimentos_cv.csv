@@ -7,3 +7,4 @@ fecha,nombre,capas,dropout,weight_decay,lr,momentum,batch,epocas,folds,semillas,
 2026-12-26 12:31,cv06_cap256_128,"[256, 128]",0.0,0.01,0.01,0.9,32,100,6,"[0, 1, 2]",1.0,0.8722,0.0352,0.9569,0.8976,0.0277,0.4642,0.0946,30,Igual que cv04 (wd 0.01) pero con la mitad de neuronas: capas 256 y 128
 2026-12-26 12:33,cv07_cap128_64,"[128, 64]",0.0,0.01,0.01,0.9,32,100,6,"[0, 1, 2]",1.0,0.8681,0.0423,0.9639,0.8968,0.033,0.4838,0.1034,16,Igual que cv06 (wd 0.01) pero con la mitad de neuronas otra vez: capas 128 y 64
 2026-12-26 12:37,cv08_lr0.001,"[256, 128]",0.0,0.01,0.001,0.9,32,100,6,"[0, 1, 2]",1.0,0.8583,0.0456,0.9569,0.8879,0.0372,0.5509,0.0858,30,"Igual que cv06 (capas 256-128, wd 0.01) pero con learning rate 0.001, diez veces menor"
+2026-12-26 12:39,cv09_lr0.03,"[256, 128]",0.0,0.01,0.03,0.9,32,100,6,"[0, 1, 2]",0.9986,0.8736,0.0338,0.9625,0.9003,0.026,0.4741,0.1446,30,"Igual que cv06 (capas 256-128, wd 0.01) pero con learning rate 0.03, tres veces mayor"
