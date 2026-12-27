@@ -11,8 +11,8 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv35_conf_cv33_folds1",
-    "capas": [256, 128],        # neuronas de cada capa oculta
+    "nombre": "cv36_ancho512_256",
+    "capas": [512, 256],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": True,          # True = batch normalization tras cada capa oculta
     "norm_foto": False,         # True = normalizar cada foto con su propia media y desviación (False = media y desviación globales del entrenamiento)
@@ -27,10 +27,10 @@ CONFIG = {
     "momentum": 0.9,
     "batch": 16,
     "epocas": 100,
-    "folds_semilla": 1,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
+    "folds_semilla": 0,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Confirmacion: misma configuracion que cv33 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, batch size 16, capas 256-128, wd 0.01) evaluada con otra particion en folds (folds_semilla 1)",
+    "notas": "Igual que cv33 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, batch 16, wd 0.01) pero con capas mas anchas 512-256 en vez de 256-128",
 }
 # =====================================================================
 
