@@ -11,10 +11,10 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv26_conf_cv23_folds1",
+    "nombre": "cv27_conf_cv12_folds1",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
-    "batchnorm": True,          # True = batch normalization tras cada capa oculta
+    "batchnorm": False,         # True = batch normalization tras cada capa oculta
     "aug_ruido": 0,            # data augmentation: ruido gaussiano sumado a cada foto de entrenamiento (desviación en niveles de gris 0-255; 0 = sin ruido)
     "aug_volteo": 0,             # data augmentation: probabilidad de voltear cada foto de entrenamiento en espejo izquierda-derecha (0 = nunca)
     "aug_rot": 0,               # data augmentation: cada foto de entrenamiento se rota al azar hasta ±N grados (0 = sin rotación)
@@ -27,7 +27,7 @@ CONFIG = {
     "folds_semilla": 1,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Confirmacion: misma configuracion que cv23 (batch norm, desplazamiento 5, capas 256-128, wd 0.01, lr 0.01) evaluada con otra particion en folds (folds_semilla 1)",
+    "notas": "Confirmacion: misma configuracion que cv12 (sin batch norm, desplazamiento 5, capas 256-128, wd 0.01, lr 0.01) evaluada con otra particion en folds (folds_semilla 1)",
 }
 # =====================================================================
 
