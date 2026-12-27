@@ -11,10 +11,11 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv10_batchnorm",
+    "nombre": "cv11_aug_desplazamiento3",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
-    "batchnorm": True,          # True = batch normalization tras cada capa oculta
+    "batchnorm": False,         # True = batch normalization tras cada capa oculta
+    "aug_shift": 3,             # data augmentation: cada foto de entrenamiento se desplaza al azar hasta ±N píxeles (0 = sin augmentation)
     "weight_decay": 0.01,        # regularización L2
     "lr": 0.01,
     "momentum": 0.9,
@@ -22,7 +23,7 @@ CONFIG = {
     "epocas": 100,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv06 (capas 256-128, wd 0.01, lr 0.01) pero con batch normalization tras cada capa oculta",
+    "notas": "Igual que cv06 (capas 256-128, wd 0.01, lr 0.01, sin BN) pero con data augmentation: desplazamiento aleatorio de hasta 3 pixeles en cada epoca",
 }
 # =====================================================================
 
@@ -41,6 +42,20 @@ if os.path.exists(ruta_csv):
 # --- Datos (píxeles 0..255; la normalización la hace el modelo por dentro) ---
 X = np.load(os.path.join(carpeta, "X_train.npz"))["X"].astype(np.float32)
 Y = np.load(os.path.join(carpeta, "Y_train.npz"))["Y"]
+
+
+def desplazar(xb, s):
+    """Data augmentation: desplaza cada foto del lote un nº aleatorio de píxeles (de -s a +s) en horizontal y vertical.
+    Los huecos se rellenan repitiendo el borde de la imagen. Solo se usa al entrenar (nunca en validación ni en el ONNX)."""
+    if s == 0:
+        return xb
+    img = xb.view(-1, 1, 80, 70)                                         # fotos de 80 alto x 70 ancho
+    img = torch.nn.functional.pad(img, (s, s, s, s), mode="replicate")   # margen de s píxeles repitiendo el borde
+    salida = torch.empty(len(xb), 80, 70)
+    for j in range(len(xb)):
+        dy, dx = np.random.randint(0, 2 * s + 1, size=2)                 # esquina del recorte
+        salida[j] = img[j, 0, dy:dy + 80, dx:dx + 70]
+    return salida.reshape(len(xb), 5600)
 
 
 def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
@@ -66,7 +81,7 @@ def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
             if len(idx) < 2:        # batch norm necesita al menos 2 fotos
                 continue
             opt.zero_grad()
-            perdida(modelo.logits(X_tr[idx]), Y_tr[idx]).backward()
+            perdida(modelo.logits(desplazar(X_tr[idx], CONFIG["aug_shift"])), Y_tr[idx]).backward()
             opt.step()
         modelo.eval()
         with torch.no_grad():
@@ -134,26 +149,28 @@ modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
 torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
 
 # --- 4) Una fila en el registro general de validación cruzada ---
-campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
+campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "aug_shift", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
           "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
           "segundos", "notas"]
 nuevo = not os.path.exists(ruta_csv)
-if not nuevo:   # si el registro es anterior a la columna "batchnorm", se añade (valor False) sin perder nada
+if not nuevo:   # si el registro es anterior a alguna columna nueva (batchnorm, aug_shift), se añade con su valor por defecto sin perder nada
     with open(ruta_csv, encoding="utf-8") as f:
         previas = list(csv.DictReader(f))
-    if previas and "batchnorm" not in previas[0]:
+    if previas and any(c not in previas[0] for c in campos):
+        por_defecto = {"batchnorm": False, "aug_shift": 0}
         with open(ruta_csv, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=campos)
             w.writeheader()
             for fila in previas:
-                fila["batchnorm"] = False
+                for c in campos:
+                    fila.setdefault(c, por_defecto.get(c, ""))
                 w.writerow(fila)
 with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=campos)
     if nuevo:
         w.writeheader()
     w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
-                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"],
+                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "aug_shift": CONFIG["aug_shift"],
                 "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "momentum": CONFIG["momentum"],
                 "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"],
                 "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),
