@@ -11,9 +11,9 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv20_aug5_dropout0.1",
-    "capas": [256, 128],        # neuronas de cada capa oculta
-    "dropout": 0.1,
+    "nombre": "cv21_aug5_3capas",
+    "capas": [256, 128, 64],        # neuronas de cada capa oculta
+    "dropout": 0.0,
     "batchnorm": False,         # True = batch normalization tras cada capa oculta
     "aug_ruido": 0,            # data augmentation: ruido gaussiano sumado a cada foto de entrenamiento (desviación en niveles de gris 0-255; 0 = sin ruido)
     "aug_volteo": 0,             # data augmentation: probabilidad de voltear cada foto de entrenamiento en espejo izquierda-derecha (0 = nunca)
@@ -26,7 +26,7 @@ CONFIG = {
     "epocas": 100,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv12 (augmentation desplazamiento 5, wd 0.01, 100 epocas) pero con dropout 0.1 en las capas ocultas",
+    "notas": "Igual que cv12 (augmentation desplazamiento 5, wd 0.01, 100 epocas, sin dropout) pero con una tercera capa oculta: capas 256-128-64",
 }
 # =====================================================================
 
