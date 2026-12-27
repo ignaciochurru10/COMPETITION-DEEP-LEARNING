@@ -12,8 +12,9 @@ class MLP(nn.Module):
     La normalización y el softmax van DENTRO del modelo, como exige el profesor.
     """
 
-    def __init__(self, capas, dropout, media, desv, batchnorm=False):
+    def __init__(self, capas, dropout, media, desv, batchnorm=False, norm_foto=False):
         super().__init__()
+        self.norm_foto = norm_foto
         # media y desv se guardan con el modelo (no se entrenan)
         self.register_buffer("media", torch.tensor(float(media)))
         self.register_buffer("desv", torch.tensor(float(desv)))
@@ -31,7 +32,11 @@ class MLP(nn.Module):
 
     def logits(self, x):
         """Para ENTRENAR: devuelve los logits (la loss de PyTorch ya incluye el softmax)."""
-        x = (x / 255.0 - self.media) / self.desv     # normalización dentro del modelo
+        x = x / 255.0
+        if self.norm_foto:      # normalización por foto: a cada foto se le resta su media y se divide por su desviación
+            x = (x - x.mean(dim=1, keepdim=True)) / (x.std(dim=1, keepdim=True) + 1e-6)
+        else:                   # normalización global con la media y desviación del entrenamiento
+            x = (x - self.media) / self.desv
         return self.red(x)
 
     def forward(self, x):

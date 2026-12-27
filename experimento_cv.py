@@ -11,10 +11,11 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv30_conf_cv29_folds1",
+    "nombre": "cv31_norm_por_foto",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": True,          # True = batch normalization tras cada capa oculta
+    "norm_foto": True,          # True = normalizar cada foto con su propia media y desviación (False = media y desviación globales del entrenamiento)
     "aug_ruido": 0,            # data augmentation: ruido gaussiano sumado a cada foto de entrenamiento (desviación en niveles de gris 0-255; 0 = sin ruido)
     "aug_volteo": 0,             # data augmentation: probabilidad de voltear cada foto de entrenamiento en espejo izquierda-derecha (0 = nunca)
     "aug_rot": 0,               # data augmentation: cada foto de entrenamiento se rota al azar hasta ±N grados (0 = sin rotación)
@@ -26,10 +27,10 @@ CONFIG = {
     "momentum": 0.9,
     "batch": 32,
     "epocas": 100,
-    "folds_semilla": 1,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
+    "folds_semilla": 0,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Confirmacion: misma configuracion que cv29 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, capas 256-128, wd 0.01, lr 0.01) evaluada con otra particion en folds (folds_semilla 1)",
+    "notas": "Igual que cv29 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, capas 256-128, wd 0.01) pero normalizando cada foto con su propia media y desviacion en vez de la global",
 }
 # =====================================================================
 
@@ -105,7 +106,7 @@ def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
     X_tr, Y_tr = torch.from_numpy(X_tr), torch.from_numpy(Y_tr).long()
     if X_va is not None:
         X_va, Y_va = torch.from_numpy(X_va), torch.from_numpy(Y_va).long()
-    modelo = MLP(CONFIG["capas"], CONFIG["dropout"], media, desv, CONFIG["batchnorm"])
+    modelo = MLP(CONFIG["capas"], CONFIG["dropout"], media, desv, CONFIG["batchnorm"], CONFIG["norm_foto"])
     perdida = nn.CrossEntropyLoss()
     opt = torch.optim.SGD(modelo.parameters(), lr=CONFIG["lr"], momentum=CONFIG["momentum"],
                           weight_decay=CONFIG["weight_decay"])
@@ -188,7 +189,7 @@ modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
 torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
 
 # --- 4) Una fila en el registro general de validación cruzada ---
-campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "aug_shift", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "lr_hitos", "lr_gamma", "momentum", "batch", "epocas", "folds", "folds_semilla",
+campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "norm_foto", "aug_shift", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "lr_hitos", "lr_gamma", "momentum", "batch", "epocas", "folds", "folds_semilla",
           "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
           "segundos", "notas"]
 nuevo = not os.path.exists(ruta_csv)
@@ -196,7 +197,7 @@ if not nuevo:   # si el registro es anterior a alguna columna nueva (batchnorm, 
     with open(ruta_csv, encoding="utf-8") as f:
         previas = list(csv.DictReader(f))
     if previas and any(c not in previas[0] for c in campos):
-        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0, "folds_semilla": 0, "lr_hitos": "[]", "lr_gamma": ""}
+        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0, "folds_semilla": 0, "norm_foto": False, "lr_hitos": "[]", "lr_gamma": ""}
         with open(ruta_csv, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=campos)
             w.writeheader()
@@ -209,7 +210,7 @@ with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
     if nuevo:
         w.writeheader()
     w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
-                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "aug_shift": CONFIG["aug_shift"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"], "aug_rot": CONFIG["aug_rot"],
+                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "norm_foto": CONFIG["norm_foto"], "aug_shift": CONFIG["aug_shift"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"], "aug_rot": CONFIG["aug_rot"],
                 "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "lr_hitos": json.dumps(CONFIG["lr_hitos"]), "lr_gamma": CONFIG["lr_gamma"], "momentum": CONFIG["momentum"],
                 "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"], "folds_semilla": CONFIG["folds_semilla"],
                 "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),
