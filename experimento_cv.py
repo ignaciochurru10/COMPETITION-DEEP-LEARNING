@@ -11,19 +11,19 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv13_aug_desplazamiento8",
+    "nombre": "cv14_aug5_200epocas",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": False,         # True = batch normalization tras cada capa oculta
-    "aug_shift": 8,             # data augmentation: cada foto de entrenamiento se desplaza al azar hasta ±N píxeles (0 = sin augmentation)
+    "aug_shift": 5,             # data augmentation: cada foto de entrenamiento se desplaza al azar hasta ±N píxeles (0 = sin augmentation)
     "weight_decay": 0.01,        # regularización L2
     "lr": 0.01,
     "momentum": 0.9,
     "batch": 32,
-    "epocas": 100,
+    "epocas": 200,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv12 (augmentation por desplazamiento) pero con desplazamiento de hasta 8 pixeles en vez de 5",
+    "notas": "Igual que cv12 (augmentation desplazamiento 5) pero con 200 epocas en vez de 100",
 }
 # =====================================================================
 
