@@ -11,11 +11,12 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv36_ancho512_256",
-    "capas": [512, 256],        # neuronas de cada capa oculta
+    "nombre": "cv37_zoom10",
+    "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": True,          # True = batch normalization tras cada capa oculta
     "norm_foto": False,         # True = normalizar cada foto con su propia media y desviación (False = media y desviación globales del entrenamiento)
+    "aug_zoom": 0.1,            # data augmentation: cada foto de entrenamiento se escala al azar entre 1-N y 1+N (0.1 = ±10 %; 0 = sin zoom)
     "aug_ruido": 0,            # data augmentation: ruido gaussiano sumado a cada foto de entrenamiento (desviación en niveles de gris 0-255; 0 = sin ruido)
     "aug_volteo": 0,             # data augmentation: probabilidad de voltear cada foto de entrenamiento en espejo izquierda-derecha (0 = nunca)
     "aug_rot": 0,               # data augmentation: cada foto de entrenamiento se rota al azar hasta ±N grados (0 = sin rotación)
@@ -30,7 +31,7 @@ CONFIG = {
     "folds_semilla": 0,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv33 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, batch 16, wd 0.01) pero con capas mas anchas 512-256 en vez de 256-128",
+    "notas": "Igual que cv33 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, batch 16, capas 256-128, wd 0.01) pero anadiendo zoom aleatorio de +-10 % a las fotos de entrenamiento",
 }
 # =====================================================================
 
@@ -69,13 +70,29 @@ def rotar(xb, grados):
     return img.reshape(n, 5600)
 
 
-def aumentar(xb, s, ruido, volteo=0.0, rot=0):
+def zoom(xb, z):
+    """Cambia el tamaño de cada foto (zoom entre 1-z y 1+z, p. ej. ±10 %) alrededor del centro; los huecos repiten el borde."""
+    if z == 0:
+        return xb
+    n = len(xb)
+    esc = 1 + (torch.rand(n) * 2 - 1) * z          # factor de escala de cada foto
+    theta = torch.zeros(n, 2, 3)
+    theta[:, 0, 0] = 1 / esc                        # >1 = la cara se ve más grande; <1 = más pequeña
+    theta[:, 1, 1] = 1 / esc
+    malla = torch.nn.functional.affine_grid(theta, (n, 1, 80, 70), align_corners=False)
+    img = torch.nn.functional.grid_sample(xb.view(n, 1, 80, 70), malla, mode="bilinear",
+                                          padding_mode="border", align_corners=False)
+    return img.reshape(n, 5600)
+
+
+def aumentar(xb, s, ruido, volteo=0.0, rot=0, z=0.0):
     """Data augmentation completa: desplazamiento aleatorio + ruido gaussiano (los píxeles se mantienen entre 0 y 255)."""
     if volteo > 0:     # espejo izquierda-derecha de las fotos elegidas al azar
         img = xb.view(-1, 80, 70)
         mask = (torch.rand(len(xb)) < volteo).view(-1, 1, 1)
         xb = torch.where(mask, img.flip(2), img).reshape(len(xb), 5600)
     xb = rotar(xb, rot)
+    xb = zoom(xb, z)
     xb = desplazar(xb, s)
     if ruido > 0:
         xb = (xb + torch.randn_like(xb) * ruido).clamp(0, 255)
@@ -120,7 +137,7 @@ def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
             if len(idx) < 2:        # batch norm necesita al menos 2 fotos
                 continue
             opt.zero_grad()
-            perdida(modelo.logits(aumentar(X_tr[idx], CONFIG["aug_shift"], CONFIG["aug_ruido"], CONFIG["aug_volteo"], CONFIG["aug_rot"])), Y_tr[idx]).backward()
+            perdida(modelo.logits(aumentar(X_tr[idx], CONFIG["aug_shift"], CONFIG["aug_ruido"], CONFIG["aug_volteo"], CONFIG["aug_rot"], CONFIG["aug_zoom"])), Y_tr[idx]).backward()
             opt.step()
         sched.step()          # al final de cada época: si toca, baja el learning rate
         modelo.eval()
@@ -189,7 +206,7 @@ modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
 torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
 
 # --- 4) Una fila en el registro general de validación cruzada ---
-campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "norm_foto", "aug_shift", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "lr_hitos", "lr_gamma", "momentum", "batch", "epocas", "folds", "folds_semilla",
+campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "norm_foto", "aug_shift", "aug_zoom", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "lr_hitos", "lr_gamma", "momentum", "batch", "epocas", "folds", "folds_semilla",
           "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
           "segundos", "notas"]
 nuevo = not os.path.exists(ruta_csv)
@@ -197,7 +214,7 @@ if not nuevo:   # si el registro es anterior a alguna columna nueva (batchnorm, 
     with open(ruta_csv, encoding="utf-8") as f:
         previas = list(csv.DictReader(f))
     if previas and any(c not in previas[0] for c in campos):
-        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0, "folds_semilla": 0, "norm_foto": False, "lr_hitos": "[]", "lr_gamma": ""}
+        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0, "folds_semilla": 0, "norm_foto": False, "aug_zoom": 0, "lr_hitos": "[]", "lr_gamma": ""}
         with open(ruta_csv, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=campos)
             w.writeheader()
@@ -210,7 +227,7 @@ with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
     if nuevo:
         w.writeheader()
     w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
-                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "norm_foto": CONFIG["norm_foto"], "aug_shift": CONFIG["aug_shift"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"], "aug_rot": CONFIG["aug_rot"],
+                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "norm_foto": CONFIG["norm_foto"], "aug_shift": CONFIG["aug_shift"], "aug_zoom": CONFIG["aug_zoom"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"], "aug_rot": CONFIG["aug_rot"],
                 "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "lr_hitos": json.dumps(CONFIG["lr_hitos"]), "lr_gamma": CONFIG["lr_gamma"], "momentum": CONFIG["momentum"],
                 "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"], "folds_semilla": CONFIG["folds_semilla"],
                 "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),
