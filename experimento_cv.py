@@ -11,7 +11,7 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv25_bn_lr0.03",
+    "nombre": "cv26_conf_cv23_folds1",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": True,          # True = batch normalization tras cada capa oculta
@@ -20,13 +20,14 @@ CONFIG = {
     "aug_rot": 0,               # data augmentation: cada foto de entrenamiento se rota al azar hasta ±N grados (0 = sin rotación)
     "aug_shift": 5,             # data augmentation: cada foto de entrenamiento se desplaza al azar hasta ±N píxeles (0 = sin augmentation)
     "weight_decay": 0.01,        # regularización L2
-    "lr": 0.03,
+    "lr": 0.01,
     "momentum": 0.9,
     "batch": 32,
     "epocas": 100,
+    "folds_semilla": 1,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv23 (batch norm, augmentation desplazamiento 5, capas 256-128, wd 0.01, 100 epocas) pero con learning rate 0.03 en vez de 0.01",
+    "notas": "Confirmacion: misma configuracion que cv23 (batch norm, desplazamiento 5, capas 256-128, wd 0.01, lr 0.01) evaluada con otra particion en folds (folds_semilla 1)",
 }
 # =====================================================================
 
@@ -138,8 +139,8 @@ def metricas(modelo, X_va, Y_va):
     return acc, top3, 0.7 * acc + 0.3 * top3, M2
 
 
-# --- Validación cruzada estratificada: MISMOS folds para todos los experimentos (random_state=0) ---
-skf = StratifiedKFold(n_splits=CONFIG["folds"], shuffle=True, random_state=0)
+# --- Validación cruzada estratificada: MISMOS folds en todos los experimentos con la misma folds_semilla (0 hasta cv25) ---
+skf = StratifiedKFold(n_splits=CONFIG["folds"], shuffle=True, random_state=CONFIG["folds_semilla"])
 resultados, historias = [], []
 t0 = time.time()
 for semilla in CONFIG["semillas"]:
@@ -183,7 +184,7 @@ modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
 torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
 
 # --- 4) Una fila en el registro general de validación cruzada ---
-campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "aug_shift", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
+campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "aug_shift", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "momentum", "batch", "epocas", "folds", "folds_semilla",
           "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
           "segundos", "notas"]
 nuevo = not os.path.exists(ruta_csv)
@@ -191,7 +192,7 @@ if not nuevo:   # si el registro es anterior a alguna columna nueva (batchnorm, 
     with open(ruta_csv, encoding="utf-8") as f:
         previas = list(csv.DictReader(f))
     if previas and any(c not in previas[0] for c in campos):
-        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0}
+        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0, "folds_semilla": 0}
         with open(ruta_csv, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=campos)
             w.writeheader()
@@ -206,7 +207,7 @@ with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
     w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
                 "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "aug_shift": CONFIG["aug_shift"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"], "aug_rot": CONFIG["aug_rot"],
                 "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "momentum": CONFIG["momentum"],
-                "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"],
+                "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"], "folds_semilla": CONFIG["folds_semilla"],
                 "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),
                 "val_acc": round(media[1], 4), "val_acc_std": round(desv[1], 4), "val_top3": round(media[2], 4),
                 "M1": round(media[3], 4), "M1_std": round(desv[3], 4), "M2": round(media[4], 4),
