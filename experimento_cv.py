@@ -11,7 +11,7 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv32_sched150ep",
+    "nombre": "cv33_batch16",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": True,          # True = batch normalization tras cada capa oculta
@@ -22,15 +22,15 @@ CONFIG = {
     "aug_shift": 5,             # data augmentation: cada foto de entrenamiento se desplaza al azar hasta ±N píxeles (0 = sin augmentation)
     "weight_decay": 0.01,        # regularización L2
     "lr": 0.01,
-    "lr_hitos": [105, 135],       # scheduler MultiStepLR: épocas en las que el lr se multiplica por lr_gamma ([] = lr constante)
+    "lr_hitos": [70, 90],       # scheduler MultiStepLR: épocas en las que el lr se multiplica por lr_gamma ([] = lr constante)
     "lr_gamma": 0.1,
     "momentum": 0.9,
-    "batch": 32,
-    "epocas": 150,
+    "batch": 16,
+    "epocas": 100,
     "folds_semilla": 0,         # semilla que reparte las fotos en folds (0 = partición de todos los experimentos anteriores; otra = partición distinta para confirmar)
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv29 (batch norm, desplazamiento 5, capas 256-128, wd 0.01, normalizacion global) pero con 150 epocas y MultiStepLR en las epocas 105 y 135 (mismas proporciones que 70 y 90 sobre 100)",
+    "notas": "Igual que cv29 (batch norm, desplazamiento 5, MultiStepLR 70 y 90, 100 epocas, capas 256-128, wd 0.01) pero con batch size 16 en vez de 32",
 }
 # =====================================================================
 
