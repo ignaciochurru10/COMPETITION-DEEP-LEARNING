@@ -11,12 +11,13 @@ from modelo import MLP
 #  Cada nombre debe ser único: así el registro nunca se pisa.
 # =====================================================================
 CONFIG = {
-    "nombre": "cv16_aug5_volteo",
+    "nombre": "cv17_aug5_rot5",
     "capas": [256, 128],        # neuronas de cada capa oculta
     "dropout": 0.0,
     "batchnorm": False,         # True = batch normalization tras cada capa oculta
     "aug_ruido": 0,            # data augmentation: ruido gaussiano sumado a cada foto de entrenamiento (desviación en niveles de gris 0-255; 0 = sin ruido)
-    "aug_volteo": 0.5,          # data augmentation: probabilidad de voltear cada foto de entrenamiento en espejo izquierda-derecha (0 = nunca)
+    "aug_volteo": 0,             # data augmentation: probabilidad de voltear cada foto de entrenamiento en espejo izquierda-derecha (0 = nunca)
+    "aug_rot": 5,               # data augmentation: cada foto de entrenamiento se rota al azar hasta ±N grados (0 = sin rotación)
     "aug_shift": 5,             # data augmentation: cada foto de entrenamiento se desplaza al azar hasta ±N píxeles (0 = sin augmentation)
     "weight_decay": 0.01,        # regularización L2
     "lr": 0.01,
@@ -25,7 +26,7 @@ CONFIG = {
     "epocas": 100,
     "folds": 6,                 # validación cruzada: 6 partes (en cada una, 1 foto de cada persona valida)
     "semillas": [0, 1, 2],      # se repite todo con 3 semillas distintas (inicialización y orden de los datos)
-    "notas": "Igual que cv12 (augmentation desplazamiento 5, 100 epocas, sin ruido) pero anadiendo volteo horizontal con probabilidad 0.5",
+    "notas": "Igual que cv12 (augmentation desplazamiento 5, 100 epocas, sin ruido ni volteo) pero anadiendo rotacion aleatoria de hasta 5 grados",
 }
 # =====================================================================
 
@@ -46,12 +47,31 @@ X = np.load(os.path.join(carpeta, "X_train.npz"))["X"].astype(np.float32)
 Y = np.load(os.path.join(carpeta, "Y_train.npz"))["Y"]
 
 
-def aumentar(xb, s, ruido, volteo=0.0):
+def rotar(xb, grados):
+    """Rota cada foto un ángulo aleatorio entre -grados y +grados (alrededor del centro; los huecos repiten el borde)."""
+    if grados == 0:
+        return xb
+    n = len(xb)
+    ang = (torch.rand(n) * 2 - 1) * grados * np.pi / 180
+    cos, sin = torch.cos(ang), torch.sin(ang)
+    # La imagen es 80 alto x 70 ancho: se corrige la proporción para que la rotación no deforme la cara
+    r = 80 / 70
+    theta = torch.zeros(n, 2, 3)
+    theta[:, 0, 0], theta[:, 0, 1] = cos, -sin / r
+    theta[:, 1, 0], theta[:, 1, 1] = sin * r, cos
+    malla = torch.nn.functional.affine_grid(theta, (n, 1, 80, 70), align_corners=False)
+    img = torch.nn.functional.grid_sample(xb.view(n, 1, 80, 70), malla, mode="bilinear",
+                                          padding_mode="border", align_corners=False)
+    return img.reshape(n, 5600)
+
+
+def aumentar(xb, s, ruido, volteo=0.0, rot=0):
     """Data augmentation completa: desplazamiento aleatorio + ruido gaussiano (los píxeles se mantienen entre 0 y 255)."""
     if volteo > 0:     # espejo izquierda-derecha de las fotos elegidas al azar
         img = xb.view(-1, 80, 70)
         mask = (torch.rand(len(xb)) < volteo).view(-1, 1, 1)
         xb = torch.where(mask, img.flip(2), img).reshape(len(xb), 5600)
+    xb = rotar(xb, rot)
     xb = desplazar(xb, s)
     if ruido > 0:
         xb = (xb + torch.randn_like(xb) * ruido).clamp(0, 255)
@@ -95,7 +115,7 @@ def entrenar(X_tr, Y_tr, X_va, Y_va, semilla):
             if len(idx) < 2:        # batch norm necesita al menos 2 fotos
                 continue
             opt.zero_grad()
-            perdida(modelo.logits(aumentar(X_tr[idx], CONFIG["aug_shift"], CONFIG["aug_ruido"], CONFIG["aug_volteo"])), Y_tr[idx]).backward()
+            perdida(modelo.logits(aumentar(X_tr[idx], CONFIG["aug_shift"], CONFIG["aug_ruido"], CONFIG["aug_volteo"], CONFIG["aug_rot"])), Y_tr[idx]).backward()
             opt.step()
         modelo.eval()
         with torch.no_grad():
@@ -163,7 +183,7 @@ modelo_final, _ = entrenar(X, Y, None, None, CONFIG["semillas"][0])
 torch.save({"state": modelo_final.state_dict(), "config": CONFIG}, os.path.join(carpeta, "modelos", f"{nombre}.pt"))
 
 # --- 4) Una fila en el registro general de validación cruzada ---
-campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "aug_shift", "aug_ruido", "aug_volteo", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
+campos = ["fecha", "nombre", "capas", "dropout", "batchnorm", "aug_shift", "aug_ruido", "aug_volteo", "aug_rot", "weight_decay", "lr", "momentum", "batch", "epocas", "folds",
           "semillas", "train_acc", "val_acc", "val_acc_std", "val_top3", "M1", "M1_std", "M2", "M2_std",
           "segundos", "notas"]
 nuevo = not os.path.exists(ruta_csv)
@@ -171,7 +191,7 @@ if not nuevo:   # si el registro es anterior a alguna columna nueva (batchnorm, 
     with open(ruta_csv, encoding="utf-8") as f:
         previas = list(csv.DictReader(f))
     if previas and any(c not in previas[0] for c in campos):
-        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0}
+        por_defecto = {"batchnorm": False, "aug_shift": 0, "aug_ruido": 0, "aug_volteo": 0, "aug_rot": 0}
         with open(ruta_csv, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=campos)
             w.writeheader()
@@ -184,7 +204,7 @@ with open(ruta_csv, "a", newline="", encoding="utf-8") as f:
     if nuevo:
         w.writeheader()
     w.writerow({"fecha": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "nombre": nombre,
-                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "aug_shift": CONFIG["aug_shift"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"],
+                "capas": json.dumps(CONFIG["capas"]), "dropout": CONFIG["dropout"], "batchnorm": CONFIG["batchnorm"], "aug_shift": CONFIG["aug_shift"], "aug_ruido": CONFIG["aug_ruido"], "aug_volteo": CONFIG["aug_volteo"], "aug_rot": CONFIG["aug_rot"],
                 "weight_decay": CONFIG["weight_decay"], "lr": CONFIG["lr"], "momentum": CONFIG["momentum"],
                 "batch": CONFIG["batch"], "epocas": CONFIG["epocas"], "folds": CONFIG["folds"],
                 "semillas": json.dumps(CONFIG["semillas"]), "train_acc": round(media[0], 4),
