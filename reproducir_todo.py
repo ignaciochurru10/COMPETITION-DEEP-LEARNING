@@ -45,10 +45,11 @@ N_CLASES = 40
 # =====================================================================================
 class MLP(nn.Module):
     def __init__(self, capas, dropout, media, desv, batchnorm=False, norm_foto=False):
+        # media y desv: un número (normalización global) o un vector de 5600 (normalización por píxel)
         super().__init__()
         self.norm_foto = norm_foto
-        self.register_buffer("media", torch.tensor(float(media)))   # se guardan con el modelo (no se entrenan)
-        self.register_buffer("desv", torch.tensor(float(desv)))
+        self.register_buffer("media", torch.as_tensor(media, dtype=torch.float32))   # se guardan con el modelo
+        self.register_buffer("desv", torch.as_tensor(desv, dtype=torch.float32))     # (no se entrenan)
         bloques, entrada = [], 5600
         for n in capas:
             bloques.append(nn.Linear(entrada, n))
@@ -148,13 +149,18 @@ def entrenar(cfg, X_tr, Y_tr, X_va, Y_va, semilla):
     Devuelve el modelo y la historia por época: [train_loss, train_acc, val_loss, val_acc]."""
     torch.manual_seed(semilla)
     np.random.seed(semilla)
-    media = float((X_tr / 255.0).mean())          # estadísticas SOLO de lo que se usa para entrenar
-    desv = float((X_tr / 255.0).std())
+    if cfg["norm_pixel"]:                         # estadísticas SOLO de lo que se usa para entrenar
+        media = (X_tr / 255.0).mean(axis=0)       # una media y una desviación para cada uno de los 5600 píxeles
+        desv = (X_tr / 255.0).std(axis=0) + 1e-6  # (como en el exportar_onnx.py del kit)
+    else:
+        media = float((X_tr / 255.0).mean())      # una sola media y desviación global
+        desv = float((X_tr / 255.0).std())
     X_tr, Y_tr = torch.from_numpy(X_tr), torch.from_numpy(Y_tr).long()
     if X_va is not None:
         X_va, Y_va = torch.from_numpy(X_va), torch.from_numpy(Y_va).long()
     modelo = MLP(cfg["capas"], cfg["dropout"], media, desv, cfg["batchnorm"], cfg["norm_foto"])
-    perdida = nn.CrossEntropyLoss()
+    perdida = nn.CrossEntropyLoss()                                            # para las curvas (sin suavizado)
+    perdida_train = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"])  # con la que se entrena
     opt = torch.optim.SGD(modelo.parameters(), lr=cfg["lr"], momentum=cfg["momentum"],
                           weight_decay=cfg["weight_decay"])
     sched = torch.optim.lr_scheduler.MultiStepLR(opt, milestones=cfg["lr_hitos"], gamma=cfg["lr_gamma"])
@@ -167,7 +173,7 @@ def entrenar(cfg, X_tr, Y_tr, X_va, Y_va, semilla):
             if len(idx) < 2:                      # batch norm necesita al menos 2 fotos
                 continue
             opt.zero_grad()
-            perdida(modelo.logits(aumentar(X_tr[idx], cfg)), Y_tr[idx]).backward()
+            perdida_train(modelo.logits(aumentar(X_tr[idx], cfg)), Y_tr[idx]).backward()
             opt.step()
         sched.step()                              # al final de cada época: si toca, baja el learning rate
         modelo.eval()
@@ -196,7 +202,7 @@ def metricas(modelo, X_va, Y_va):
 # 4. LISTA DE EXPERIMENTOS (los mismos, con los mismos nombres, que el registro original)
 # =====================================================================================
 BASE = dict(capas=[512, 256], dropout=0.0, batchnorm=False, norm_foto=False,
-            aug_shift=0, aug_ruido=0, aug_volteo=0, aug_rot=0, aug_zoom=0,
+            aug_shift=0, aug_ruido=0, aug_volteo=0, aug_rot=0, aug_zoom=0, norm_pixel=False, label_smoothing=0.0,
             weight_decay=0.0, lr=0.01, lr_hitos=[], lr_gamma=0.1, momentum=0.9, batch=32, epocas=100,
             folds=6, folds_semilla=0, semillas=[0, 1, 2])
 
@@ -254,6 +260,11 @@ EXPERIMENTOS = [
     ("cv35_conf_cv33_folds1", "cv", dict(_cv33, folds_semilla=1), "cv33 con otra partición"),
     ("cv36_ancho512_256", "cv", dict(_cv33, capas=[512, 256]), "Capas [512,256]"),
     ("cv37_zoom10", "cv", dict(_cv33, aug_zoom=0.1), "Zoom ±10 %"),
+    # --- Fase 6: tras ver el checkpoint 1 (28/12) ---
+    ("cv38_norm_pixel", "cv", dict(_cv33, norm_pixel=True), "cv33 con estandarización por píxel"),
+    ("cv39_conf_cv38_folds1", "cv", dict(_cv33, norm_pixel=True, folds_semilla=1), "cv38 con otra partición"),
+    ("cv40_labelsmooth0.1", "cv", dict(_cv33, label_smoothing=0.1), "cv33 + label smoothing 0.1"),
+    ("cv41_labelsmooth0.05", "cv", dict(_cv33, label_smoothing=0.05), "cv33 + label smoothing 0.05"),
 ]
 NOMBRE_FINAL = "cv33_batch16"
 RAPIDO = ["exp01_base", "cv01_base", "cv06_cap256_128", "cv12_aug_desplazamiento5", "cv23_aug5_batchnorm",
@@ -312,7 +323,7 @@ def ejecutar(nombre, tipo, cambios, nota, X, Y, salida):
     fila = dict(nombre=nombre, tipo=tipo, capas=json.dumps(cfg["capas"]), dropout=cfg["dropout"],
                 batchnorm=cfg["batchnorm"], aug_shift=cfg["aug_shift"], aug_ruido=cfg["aug_ruido"],
                 aug_volteo=cfg["aug_volteo"], aug_rot=cfg["aug_rot"], aug_zoom=cfg["aug_zoom"],
-                norm_foto=cfg["norm_foto"], weight_decay=cfg["weight_decay"], lr=cfg["lr"],
+                norm_foto=cfg["norm_foto"], norm_pixel=cfg["norm_pixel"], label_smoothing=cfg["label_smoothing"], weight_decay=cfg["weight_decay"], lr=cfg["lr"],
                 lr_hitos=json.dumps(cfg["lr_hitos"]), batch=cfg["batch"], epocas=cfg["epocas"],
                 folds_semilla=cfg["folds_semilla"] if tipo == "cv" else "",
                 train_acc=round(m[0], 4), val_acc=round(m[1], 4), val_acc_std=round(d[1], 4),
