@@ -226,6 +226,7 @@ _cv12 = dict(_cv06, aug_shift=5)
 _cv23 = dict(_cv12, batchnorm=True)
 _cv29 = dict(_cv23, lr_hitos=[70, 90])
 _cv33 = dict(_cv29, batch=16)                            # MODELO FINAL
+_w3 = dict(_cv33, weight_decay=0.003)                    # cv33 con menos weight decay (fase 9)
 
 # (nombre, tipo, cambios respecto a BASE, qué se probó)
 EXPERIMENTOS = [
@@ -293,6 +294,16 @@ EXPERIMENTOS = [
     ("cv51_wd0.002", "cv", dict(_cv33, weight_decay=0.002), "cv33 con weight decay 0.002"),
     ("cv52_wd0.001", "cv", dict(_cv33, weight_decay=0.001), "cv33 con weight decay 0.001"),
     ("cv53_conf_wd0.005_folds1", "cv", dict(_cv33, weight_decay=0.005, folds_semilla=1), "cv43 con otra partición"),
+    # --- Fase 9: sobre cv33 con weight decay 0.003 (_w3), buscando mejorar M1 y M2 a la vez ---
+    ("cv54_w3_ancho512_256", "cv", dict(_w3, capas=[512, 256]), "wd 0.003 + capas [512,256]"),
+    ("cv55_w3_shift6", "cv", dict(_w3, aug_shift=6), "wd 0.003 + desplazamiento ±6"),
+    ("cv56_w3_dropout0.1", "cv", dict(_w3, dropout=0.1), "wd 0.003 + dropout 0.1"),
+    ("cv57_w3_lr0.02", "cv", dict(_w3, lr=0.02), "wd 0.003 + lr 0.02"),
+    ("cv58_w3_rot3_zoom5", "cv", dict(_w3, aug_rot=3, aug_zoom=0.05), "wd 0.003 + rotación ±3° + zoom ±5 %"),
+    ("cv59_w3_150ep", "cv", dict(_w3, epocas=150, lr_hitos=[105, 135]), "wd 0.003 + 150 épocas"),
+    ("cv60_w3_batch32", "cv", dict(_w3, batch=32), "wd 0.003 + batch 32"),
+    ("cv61_w3_capas128_64", "cv", dict(_w3, capas=[128, 64]), "wd 0.003 + capas [128,64]"),
+    ("cv62_w3_momentum0.95", "cv", dict(_w3, momentum=0.95), "wd 0.003 + momentum 0.95"),
 ]
 NOMBRE_FINAL = "cv33_batch16"
 RAPIDO = ["exp01_base", "cv01_base", "cv06_cap256_128", "cv12_aug_desplazamiento5", "cv23_aug5_batchnorm",
