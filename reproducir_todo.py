@@ -127,8 +127,21 @@ def zoom(xb, z):
     return img.reshape(n, 5600)
 
 
+def borrar(xb, p):
+    """Borra un rectángulo aleatorio (10-30 px de lado, gris) en una fracción p de las fotos (experimento cv48)."""
+    if p == 0:
+        return xb
+    img = xb.view(-1, 80, 70).clone()
+    for j in range(len(img)):
+        if np.random.rand() < p:
+            h, w = np.random.randint(10, 31, size=2)
+            y, x = np.random.randint(0, 80 - h + 1), np.random.randint(0, 70 - w + 1)
+            img[j, y:y + h, x:x + w] = 128.0
+    return img.reshape(len(xb), 5600)
+
+
 def aumentar(xb, cfg):
-    """Orden: volteo -> rotación -> zoom -> desplazamiento -> ruido (los no usados valen 0 y no hacen nada)."""
+    """Orden: volteo -> rotación -> zoom -> desplazamiento -> borrado -> ruido (los no usados valen 0 y no hacen nada)."""
     if cfg["aug_volteo"] > 0:
         img = xb.view(-1, 80, 70)
         mask = (torch.rand(len(xb)) < cfg["aug_volteo"]).view(-1, 1, 1)
@@ -136,6 +149,7 @@ def aumentar(xb, cfg):
     xb = rotar(xb, cfg["aug_rot"])
     xb = zoom(xb, cfg["aug_zoom"])
     xb = desplazar(xb, cfg["aug_shift"])
+    xb = borrar(xb, cfg["aug_borrado"])
     if cfg["aug_ruido"] > 0:
         xb = (xb + torch.randn_like(xb) * cfg["aug_ruido"]).clamp(0, 255)
     return xb
@@ -202,7 +216,7 @@ def metricas(modelo, X_va, Y_va):
 # 4. LISTA DE EXPERIMENTOS (los mismos, con los mismos nombres, que el registro original)
 # =====================================================================================
 BASE = dict(capas=[512, 256], dropout=0.0, batchnorm=False, norm_foto=False,
-            aug_shift=0, aug_ruido=0, aug_volteo=0, aug_rot=0, aug_zoom=0, norm_pixel=False, label_smoothing=0.0,
+            aug_shift=0, aug_ruido=0, aug_volteo=0, aug_rot=0, aug_zoom=0, norm_pixel=False, label_smoothing=0.0, aug_borrado=0,
             weight_decay=0.0, lr=0.01, lr_hitos=[], lr_gamma=0.1, momentum=0.9, batch=32, epocas=100,
             folds=6, folds_semilla=0, semillas=[0, 1, 2])
 
@@ -265,6 +279,20 @@ EXPERIMENTOS = [
     ("cv39_conf_cv38_folds1", "cv", dict(_cv33, norm_pixel=True, folds_semilla=1), "cv38 con otra partición"),
     ("cv40_labelsmooth0.1", "cv", dict(_cv33, label_smoothing=0.1), "cv33 + label smoothing 0.1"),
     ("cv41_labelsmooth0.05", "cv", dict(_cv33, label_smoothing=0.05), "cv33 + label smoothing 0.05"),
+    # --- Fase 7: más ajustes sobre cv33 tras el checkpoint 1 ---
+    ("cv42_wd0.02", "cv", dict(_cv33, weight_decay=0.02), "cv33 con weight decay 0.02"),
+    ("cv43_wd0.005", "cv", dict(_cv33, weight_decay=0.005), "cv33 con weight decay 0.005"),
+    ("cv44_3capas_bn", "cv", dict(_cv33, capas=[512, 256, 128]), "cv33 con 3 capas [512,256,128]"),
+    ("cv45_dropout0.2", "cv", dict(_cv33, dropout=0.2), "cv33 + dropout 0.2 (con batch norm)"),
+    ("cv46_shift6", "cv", dict(_cv33, aug_shift=6), "cv33 con desplazamiento ±6"),
+    ("cv47_lr0.02", "cv", dict(_cv33, lr=0.02), "cv33 con lr 0.02"),
+    ("cv48_borrado0.5", "cv", dict(_cv33, aug_borrado=0.5), "cv33 + borrado aleatorio de un rectángulo (p=0.5)"),
+    ("cv49_200ep", "cv", dict(_cv33, epocas=200, lr_hitos=[140, 180]), "cv33 con 200 épocas (hitos 140 y 180)"),
+    # --- Fase 8: bajar el weight decay (cv43 mejoró M2) ---
+    ("cv50_wd0.003", "cv", dict(_cv33, weight_decay=0.003), "cv33 con weight decay 0.003"),
+    ("cv51_wd0.002", "cv", dict(_cv33, weight_decay=0.002), "cv33 con weight decay 0.002"),
+    ("cv52_wd0.001", "cv", dict(_cv33, weight_decay=0.001), "cv33 con weight decay 0.001"),
+    ("cv53_conf_wd0.005_folds1", "cv", dict(_cv33, weight_decay=0.005, folds_semilla=1), "cv43 con otra partición"),
 ]
 NOMBRE_FINAL = "cv33_batch16"
 RAPIDO = ["exp01_base", "cv01_base", "cv06_cap256_128", "cv12_aug_desplazamiento5", "cv23_aug5_batchnorm",
@@ -323,7 +351,7 @@ def ejecutar(nombre, tipo, cambios, nota, X, Y, salida):
     fila = dict(nombre=nombre, tipo=tipo, capas=json.dumps(cfg["capas"]), dropout=cfg["dropout"],
                 batchnorm=cfg["batchnorm"], aug_shift=cfg["aug_shift"], aug_ruido=cfg["aug_ruido"],
                 aug_volteo=cfg["aug_volteo"], aug_rot=cfg["aug_rot"], aug_zoom=cfg["aug_zoom"],
-                norm_foto=cfg["norm_foto"], norm_pixel=cfg["norm_pixel"], label_smoothing=cfg["label_smoothing"], weight_decay=cfg["weight_decay"], lr=cfg["lr"],
+                norm_foto=cfg["norm_foto"], norm_pixel=cfg["norm_pixel"], label_smoothing=cfg["label_smoothing"], aug_borrado=cfg["aug_borrado"], weight_decay=cfg["weight_decay"], lr=cfg["lr"],
                 lr_hitos=json.dumps(cfg["lr_hitos"]), batch=cfg["batch"], epocas=cfg["epocas"],
                 folds_semilla=cfg["folds_semilla"] if tipo == "cv" else "",
                 train_acc=round(m[0], 4), val_acc=round(m[1], 4), val_acc_std=round(d[1], 4),
@@ -333,11 +361,22 @@ def ejecutar(nombre, tipo, cambios, nota, X, Y, salida):
 
 
 def guardar_tabla(filas, salida):
-    campos = list(filas[0].keys())
-    with open(salida / "tabla_experimentos.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=campos)
+    """La tabla ACUMULA: conserva lo ya escrito y sustituye/añade las filas de esta ejecución."""
+    ruta = salida / "tabla_experimentos.csv"
+    previas = []
+    if ruta.exists():
+        with open(ruta, encoding="utf-8") as f:
+            previas = list(csv.DictReader(f))
+    fusion = {r["nombre"]: r for r in previas}
+    for fila in filas:
+        fusion[fila["nombre"]] = fila
+    campos = list(previas[0].keys()) if previas else []
+    for fila in filas:
+        campos += [k for k in fila if k not in campos]
+    with open(ruta, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=campos, restval="")
         w.writeheader()
-        w.writerows(filas)
+        w.writerows(fusion.values())
 
 
 def figura_resumen(filas, salida):

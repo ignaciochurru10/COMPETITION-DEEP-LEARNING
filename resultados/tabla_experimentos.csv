@@ -1,2 +1,10 @@
-nombre,tipo,capas,dropout,batchnorm,aug_shift,aug_ruido,aug_volteo,aug_rot,aug_zoom,norm_foto,norm_pixel,label_smoothing,weight_decay,lr,lr_hitos,batch,epocas,folds_semilla,train_acc,val_acc,val_acc_std,val_top3,M1,M1_std,M2,M2_std,segundos,notas
-cv41_labelsmooth0.05,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.05,0.01,0.01,"[70, 90]",16,100,0,1.0,0.9472,0.0352,0.9778,0.9564,0.0302,0.3466,0.0858,65,cv33 + label smoothing 0.05
+nombre,tipo,capas,dropout,batchnorm,aug_shift,aug_ruido,aug_volteo,aug_rot,aug_zoom,norm_foto,norm_pixel,label_smoothing,weight_decay,lr,lr_hitos,batch,epocas,folds_semilla,train_acc,val_acc,val_acc_std,val_top3,M1,M1_std,M2,M2_std,segundos,notas,aug_borrado
+cv41_labelsmooth0.05,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.05,0.01,0.01,"[70, 90]",16,100,0,1.0,0.9472,0.0352,0.9778,0.9564,0.0302,0.3466,0.0858,65,cv33 + label smoothing 0.05,
+cv42_wd0.02,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.0,0.02,0.01,"[70, 90]",16,100,0,1.0,0.95,0.0391,0.9833,0.96,0.0303,0.392,0.0844,60,cv33 con weight decay 0.02,0
+cv43_wd0.005,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.0,0.005,0.01,"[70, 90]",16,100,0,1.0,0.9444,0.0369,0.9764,0.954,0.0317,0.2392,0.0952,59,cv33 con weight decay 0.005,0
+cv44_3capas_bn,cv,"[512, 256, 128]",0.0,True,5,0,0,0,0,False,False,0.0,0.01,0.01,"[70, 90]",16,100,0,1.0,0.9403,0.0302,0.9778,0.9515,0.0249,0.2773,0.0833,115,"cv33 con 3 capas [512,256,128]",0
+cv45_dropout0.2,cv,"[256, 128]",0.2,True,5,0,0,0,0,False,False,0.0,0.01,0.01,"[70, 90]",16,100,0,1.0,0.9431,0.0331,0.9792,0.9539,0.0271,0.2869,0.0746,61,cv33 + dropout 0.2 (con batch norm),0
+cv46_shift6,cv,"[256, 128]",0.0,True,6,0,0,0,0,False,False,0.0,0.01,0.01,"[70, 90]",16,100,0,1.0,0.9444,0.0271,0.9764,0.954,0.0234,0.2962,0.0783,60,cv33 con desplazamiento ±6,0
+cv47_lr0.02,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.0,0.01,0.02,"[70, 90]",16,100,0,1.0,0.9472,0.0352,0.9861,0.9589,0.0274,0.2818,0.0765,59,cv33 con lr 0.02,0
+cv48_borrado0.5,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.0,0.01,0.01,"[70, 90]",16,100,0,1.0,0.9375,0.0356,0.9778,0.9496,0.0294,0.2833,0.0786,62,cv33 + borrado aleatorio de un rectángulo (p=0.5),0.5
+cv49_200ep,cv,"[256, 128]",0.0,True,5,0,0,0,0,False,False,0.0,0.01,0.01,"[140, 180]",16,200,0,1.0,0.95,0.0344,0.9806,0.9592,0.0287,0.2917,0.0858,119,cv33 con 200 épocas (hitos 140 y 180),0
