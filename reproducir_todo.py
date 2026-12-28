@@ -127,6 +127,19 @@ def zoom(xb, z):
     return img.reshape(n, 5600)
 
 
+def brillo_contraste(xb, brillo, contraste):
+    """Cambia el brillo (suma un valor aleatorio entre -brillo y +brillo, en niveles de gris 0-255) y el
+    contraste (multiplica la desviación de cada foto por un factor entre 1-contraste y 1+contraste) de cada foto.
+    Imita la variación de iluminación que ya tienen las fotos originales."""
+    if brillo == 0 and contraste == 0:
+        return xb
+    n = len(xb)
+    m = xb.mean(dim=1, keepdim=True)
+    f = 1 + (torch.rand(n, 1) * 2 - 1) * contraste
+    b = (torch.rand(n, 1) * 2 - 1) * brillo
+    return ((xb - m) * f + m + b).clamp(0, 255)
+
+
 def borrar(xb, p):
     """Borra un rectángulo aleatorio (10-30 px de lado, gris) en una fracción p de las fotos (experimento cv48)."""
     if p == 0:
@@ -141,7 +154,7 @@ def borrar(xb, p):
 
 
 def aumentar(xb, cfg):
-    """Orden: volteo -> rotación -> zoom -> desplazamiento -> borrado -> ruido (los no usados valen 0 y no hacen nada)."""
+    """Orden: volteo -> rotación -> zoom -> desplazamiento -> borrado -> brillo/contraste -> ruido (los no usados valen 0 y no hacen nada)."""
     if cfg["aug_volteo"] > 0:
         img = xb.view(-1, 80, 70)
         mask = (torch.rand(len(xb)) < cfg["aug_volteo"]).view(-1, 1, 1)
@@ -150,6 +163,7 @@ def aumentar(xb, cfg):
     xb = zoom(xb, cfg["aug_zoom"])
     xb = desplazar(xb, cfg["aug_shift"])
     xb = borrar(xb, cfg["aug_borrado"])
+    xb = brillo_contraste(xb, cfg["aug_brillo"], cfg["aug_contraste"])
     if cfg["aug_ruido"] > 0:
         xb = (xb + torch.randn_like(xb) * cfg["aug_ruido"]).clamp(0, 255)
     return xb
@@ -216,7 +230,7 @@ def metricas(modelo, X_va, Y_va):
 # 4. LISTA DE EXPERIMENTOS (los mismos, con los mismos nombres, que el registro original)
 # =====================================================================================
 BASE = dict(capas=[512, 256], dropout=0.0, batchnorm=False, norm_foto=False,
-            aug_shift=0, aug_ruido=0, aug_volteo=0, aug_rot=0, aug_zoom=0, norm_pixel=False, label_smoothing=0.0, aug_borrado=0,
+            aug_shift=0, aug_ruido=0, aug_volteo=0, aug_rot=0, aug_zoom=0, norm_pixel=False, label_smoothing=0.0, aug_borrado=0, aug_brillo=0, aug_contraste=0,
             weight_decay=0.0, lr=0.01, lr_hitos=[], lr_gamma=0.1, momentum=0.9, batch=32, epocas=100,
             folds=6, folds_semilla=0, semillas=[0, 1, 2])
 
@@ -304,6 +318,14 @@ EXPERIMENTOS = [
     ("cv60_w3_batch32", "cv", dict(_w3, batch=32), "wd 0.003 + batch 32"),
     ("cv61_w3_capas128_64", "cv", dict(_w3, capas=[128, 64]), "wd 0.003 + capas [128,64]"),
     ("cv62_w3_momentum0.95", "cv", dict(_w3, momentum=0.95), "wd 0.003 + momentum 0.95"),
+    # --- Fase 10: augmentation de brillo y contraste (las fotos originales varían mucho en iluminación) ---
+    ("cv63_brillo30", "cv", dict(_cv33, aug_brillo=30), "cv33 + brillo ±30"),
+    ("cv64_contraste0.3", "cv", dict(_cv33, aug_contraste=0.3), "cv33 + contraste ±30 %"),
+    ("cv65_brillo30_contraste0.3", "cv", dict(_cv33, aug_brillo=30, aug_contraste=0.3), "cv33 + brillo ±30 y contraste ±30 %"),
+    ("cv66_brillo50_contraste0.5", "cv", dict(_cv33, aug_brillo=50, aug_contraste=0.5), "cv33 + brillo ±50 y contraste ±50 %"),
+    ("cv67_brillo20_contraste0.2", "cv", dict(_cv33, aug_brillo=20, aug_contraste=0.2), "cv33 + brillo ±20 y contraste ±20 %"),
+    ("cv68_w3_brillo30_contraste0.3", "cv", dict(_w3, aug_brillo=30, aug_contraste=0.3), "wd 0.003 + brillo ±30 y contraste ±30 %"),
+    ("cv69_w3_brillo50_contraste0.5", "cv", dict(_w3, aug_brillo=50, aug_contraste=0.5), "wd 0.003 + brillo ±50 y contraste ±50 %"),
 ]
 NOMBRE_FINAL = "cv33_batch16"
 RAPIDO = ["exp01_base", "cv01_base", "cv06_cap256_128", "cv12_aug_desplazamiento5", "cv23_aug5_batchnorm",
@@ -362,7 +384,7 @@ def ejecutar(nombre, tipo, cambios, nota, X, Y, salida):
     fila = dict(nombre=nombre, tipo=tipo, capas=json.dumps(cfg["capas"]), dropout=cfg["dropout"],
                 batchnorm=cfg["batchnorm"], aug_shift=cfg["aug_shift"], aug_ruido=cfg["aug_ruido"],
                 aug_volteo=cfg["aug_volteo"], aug_rot=cfg["aug_rot"], aug_zoom=cfg["aug_zoom"],
-                norm_foto=cfg["norm_foto"], norm_pixel=cfg["norm_pixel"], label_smoothing=cfg["label_smoothing"], aug_borrado=cfg["aug_borrado"], weight_decay=cfg["weight_decay"], lr=cfg["lr"],
+                norm_foto=cfg["norm_foto"], norm_pixel=cfg["norm_pixel"], label_smoothing=cfg["label_smoothing"], aug_borrado=cfg["aug_borrado"], aug_brillo=cfg["aug_brillo"], aug_contraste=cfg["aug_contraste"], weight_decay=cfg["weight_decay"], lr=cfg["lr"],
                 lr_hitos=json.dumps(cfg["lr_hitos"]), batch=cfg["batch"], epocas=cfg["epocas"],
                 folds_semilla=cfg["folds_semilla"] if tipo == "cv" else "",
                 train_acc=round(m[0], 4), val_acc=round(m[1], 4), val_acc_std=round(d[1], 4),
