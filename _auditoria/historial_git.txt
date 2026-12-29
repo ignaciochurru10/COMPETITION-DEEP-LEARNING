@@ -1,0 +1,53 @@
+9526421 | 07/12/2026 17:17 | Estructura inicial: carga de datos, MLP, CV estratificada, entrega y plan
+9b0bc3c | 07/12/2026 17:20 | Deshacer todo: dejar solo ver_datos.py
+11ba053 | 07/12/2026 17:24 | ver_datos.py más robusto y datos incluidos en el repo
+da5a6c8 | 07/12/2026 17:27 | ver_datos.py: funciona también en Jupyter y avisa si faltan los datos
+c7c5702 | 07/12/2026 17:51 | Dejar solo ver_dataset.py y los dos datasets
+9a2114c | 07/12/2026 17:52 | dataset
+6288dc1 | 07/12/2026 18:02 | paso1
+1e15418 | 07/12/2026 18:08 | paso2
+e7b0473 | 26/12/2026 11:26 | changes
+9a0c444 | 26/12/2026 11:59 | exp02: dropout 0.5
+6ad42e5 | 26/12/2026 12:12 | cv01 y cv02: validacion cruzada, base vs dropout 0.5
+159b7fa | 26/12/2026 12:17 | cv03: weight decay
+9e09883 | 26/12/2026 12:21 | cv04: weight decay higher. slightly better results
+ef17103 | 26/12/2026 12:24 | cv05: weight decay 1even higuer, it starts to be worse. too high
+6158ab9 | 26/12/2026 12:31 | cv06_cap256_128
+7a8ddc6 | 26/12/2026 12:34 | cv07_cap128_64
+58d47a0 | 26/12/2026 12:37 | cv08_lr0.001
+128f9fb | 26/12/2026 12:39 | cv09: learning rate 0.03
+fc4a138 | 26/12/2026 12:45 | cv10: batch norm en la base [256,128]
+66a003a | 27/12/2026 10:22 | cv11: data augmentation con desplazamiento aleatorio de hasta 3 px
+d1e42bc | 27/12/2026 10:25 | cv12: desplazamiento ±5
+61937b8 | 27/12/2026 10:27 | cv13: desplazamiento ±8
+d1ed165 | 27/12/2026 10:29 | cv14: desplazamiento ±5 con 200 épocas
+a34ba28 | 27/12/2026 10:32 | cv15: desplazamiento ±5 + ruido gaussiano
+45fb2a7 | 27/12/2026 10:35 | cv16: volteo horizontal p=0.5 + desplazamiento ±5
+54d7a76 | 27/12/2026 10:38 | cv17: rotación ±5° + desplazamiento ±5 px
+aa6e338 | 27/12/2026 10:40 | cv18: weight decay 0.03 con augmentation ±5 px
+6b426f4 | 27/12/2026 10:42 | cv19: weight decay 0.003 con augmentation ±5 px
+91c9c32 | 27/12/2026 10:44 | cv20: dropout 0.1 con augmentation ±5 px
+1f2213f | 27/12/2026 10:46 | cv21: tres capas ocultas [256,128,64] con augmentation ±5 px
+621dde3 | 27/12/2026 10:48 | cv22: una capa oculta [256] con augmentation ±5 px
+05869a6 | 27/12/2026 10:50 | cv23: batch norm con augmentation ±5 px
+9bb4eba | 27/12/2026 10:52 | cv24: batch norm con desplazamiento ±8 px
+e172b81 | 27/12/2026 10:54 | cv25: batch norm con learning rate 0.03
+503d495 | 27/12/2026 10:57 | cv26: confirmación de cv23 con otra partición de folds
+775e73c | 27/12/2026 10:59 | cv27: confirmación de cv12 con otra partición de folds
+7380328 | 27/12/2026 11:00 | cv28: confirmación de cv06 (sin augmentation) con otra partición de folds
+24189be | 27/12/2026 11:06 | cv29: scheduler MultiStepLR (lr ×0.1 en las épocas 70 y 90) sobre cv23
+ed2ad68 | 27/12/2026 11:08 | cv30: confirmación de cv29 (MultiStepLR) con otra partición de folds
+6fc60c2 | 27/12/2026 11:11 | cv31: normalización por foto en vez de global, sobre cv29
+7b35698 | 27/12/2026 11:13 | cv32: 150 épocas con MultiStepLR en 105 y 135
+dc21f7b | 27/12/2026 11:16 | cv33: batch size 16 sobre cv29
+ff98567 | 27/12/2026 11:19 | cv34: batch size 8 sobre cv33
+0b301d2 | 27/12/2026 11:21 | cv35: confirmación de cv33 (batch 16) con otra partición de folds
+1d9444f | 27/12/2026 11:25 | cv36: capas más anchas [512,256] sobre cv33
+bd8ea5f | 27/12/2026 11:29 | cv37: zoom aleatorio ±10% + desplazamiento ±5 sobre cv33
+a7b890b | 27/12/2026 11:42 | Script unico reproducible, README y limpieza del repo
+eaeabf1 | 27/12/2026 11:51 | comprobacion y ejecucion
+0f95692 | 28/12/2026 15:57 | Añade norm_pixel y label_smoothing al script; cv38-cv40 no mejoran a cv33
+d7fdc0d | 28/12/2026 16:10 | cv41-cv49: ajustes sobre cv33, solo el weight decay bajo mejora M2
+edf0adc | 28/12/2026 16:16 | .
+0b8ec7a | 28/12/2026 16:29 | cv54-cv62: ajustes sobre wd 0.003, sin mejora sobre cv50
+c9ea3ba | 28/12/2026 16:39 | cv63-cv69: augmentation de brillo y contraste empeora M1 y M2
